@@ -84,10 +84,23 @@ agent
 });
 program
     .command("check")
-    .description("Compute the resource-aware orchestration plan for checks.")
+    .description("Plan the on_check agents; in CI, build their prompt and gate on the verdict.")
     .option("--all", "include all on_check + on_demand reviewers", false)
+    .option("--json", "print the plan as JSON", false)
+    .option("--prompt", "print one read-only instruction for a headless agent run (CI)", false)
+    .option("--base <ref>", "git ref to compare against, used by --prompt", "origin/main")
+    .option("--gate <file>", "exit 0 only if the saved agent reply ends with HARNESS_VERDICT: PASS")
     .action(async (o) => {
-    await runCheck({ root: process.cwd(), all: o.all });
+    const code = await runCheck({
+        root: process.cwd(),
+        all: o.all,
+        json: o.json,
+        prompt: o.prompt,
+        base: o.base,
+        gate: o.gate,
+    });
+    if (code !== 0)
+        process.exitCode = code;
 });
 program
     .command("hooks")

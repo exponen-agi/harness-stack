@@ -252,7 +252,7 @@ git commit -m "Add Harness sub-agents"
 | `harness build-agents` | Generate platform-native agent files from `.subagents/*.yaml`. Flag: `-p, --platform <platform>` (default: all configured) |
 | `harness agent list` | Print (and refresh) the `.subagents/README.md` index |
 | `harness agent create <task...>` | Discover-or-create an agent for a task (consent-gated). Flags: `-g, --goal <goal>`, `-y, --yes` |
-| `harness check` | Compute the resource-aware orchestration plan. Flag: `--all` includes all `on_check` and `on_demand` reviewers |
+| `harness check` | Compute the resource-aware orchestration plan. Flags: `--all` includes all `on_check` and `on_demand` reviewers; `--json` prints the plan as JSON; `--prompt [--base <ref>]` prints one read-only instruction for a headless agent run in CI; `--gate <file>` exits `0` only if the saved reply ends with `HARNESS_VERDICT: PASS`. See [`templates/ci/`](templates/ci/README.md) to run check agents on every PR |
 | `harness hooks` | Show how agent triggers resolve to native event hooks. Flag: `-p, --platform` |
 | `harness skills` | Show how agents are exposed as skills and slash commands. Flag: `-p, --platform` |
 | `harness explain [agent]` | Explain each agent in plain English: goal, when it runs (trigger to real hook), how to run it by hand, what it can do. Read-only. Flag: `-p, --platform` |

@@ -8,6 +8,20 @@ pre-1.0, so breaking changes may still land in a minor version.
 
 ### Added
 
+- Run `on_check` agents on every pull request with no manual step:
+  - `harness check --prompt [--base <ref>]` prints one read-only instruction
+    for a headless agent run, built from `.subagents/` (CI never hard-codes
+    agent names). Agents that can write are told to report only.
+  - `harness check --gate <file>` exits `0` only when the saved reply ends
+    with `HARNESS_VERDICT: PASS`; `FAIL`, `BLOCKED` or no verdict exit `1`.
+    CRLF-safe for Windows.
+  - `harness check --json` prints the orchestration plan as JSON.
+  - `templates/ci/agent-check.example.yml` + `templates/ci/README.md`: a
+    copy-ready GitHub Actions workflow. Read-only token and tools ("Rule of
+    Two"), API key in one step only, pinned tool versions, `--max-turns` and
+    job timeout as cost caps, skips (green) when no secret is set.
+  - Covered by `tests/check.test.ts`; the template is also in
+    `tests/workflow-hygiene.test.ts`.
 - Agent Skills spec check. `harness build-agents` now checks every `SKILL.md`
   it writes against the open [Agent Skills spec](https://agentskills.io/specification):
   `name` 1-64 lowercase letters, numbers and single hyphens, equal to its
