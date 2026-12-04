@@ -119,6 +119,32 @@ you remembering to run anything. That hook is safe to have alongside your own
 existing git hooks: Harness only ever manages its own clearly-marked block
 inside the hook file and leaves the rest of it untouched.
 
+### `on_check` in CI: every pull request, no manual step
+
+`on_check` agents also run by themselves on every pull request. Copy
+[`templates/ci/agent-check.example.yml`](../templates/ci/README.md) into
+`.github/workflows/`. The workflow has three steps:
+
+```text
+  .subagents/*.yaml
+        |
+        v
+  harness check --prompt      builds ONE read-only instruction from the specs
+        |                     (no agent names are written in the workflow)
+        v
+  headless AI tool            e.g. `claude -p "$PROMPT"`, read-only tools,
+        |                     --max-turns cap, reply saved to agent-reply.txt
+        v
+  harness check --gate        exit 0 only on "HARNESS_VERDICT: PASS";
+                              FAIL, BLOCKED or no verdict = red build
+```
+
+The agent step sees untrusted input (the PR diff) and holds a secret (the API
+key), so it may not also write files or post comments. The template keeps it
+read-only, and a test (`tests/check.test.ts`) fails if someone adds a write
+tool to it. Details and Windows commands are in
+[`templates/ci/README.md`](../templates/ci/README.md).
+
 ## 3. The v1 agent roster
 
 These nine agents ship today. Each one does exactly one job — that's

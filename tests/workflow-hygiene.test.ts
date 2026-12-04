@@ -16,6 +16,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const files = [
   ...["ci.yml"].map((f) => path.join(root, ".github", "workflows", f)),
   path.join(root, "templates", "evals", "eval-gate.example.yml"),
+  path.join(root, "templates", "ci", "agent-check.example.yml"),
 ];
 
 describe("workflow token permissions", () => {

@@ -1,0 +1,96 @@
+# Agent check: run your on_check agents (verifier + drift reviewer) on every
+# pull request, with no developer action needed.
+#
+# COPY this file to .github/workflows/agent-check.yml in YOUR project.
+# Also commit the files `harness build-agents` generated (e.g. .claude/agents/),
+# because the agent run below reads them.
+#
+# How it works (3 steps, each one small):
+#   1. `harness check --prompt` builds ONE instruction from your .subagents/
+#      specs. Add or remove an on_check agent and this workflow follows - you
+#      never edit agent names here.
+#   2. A headless AI coding tool runs that instruction and saves its reply.
+#   3. `harness check --gate` reads the reply. Only "HARNESS_VERDICT: PASS"
+#      passes. FAIL, BLOCKED, an error or a missing verdict all fail the job.
+#
+# Safe by design (read before editing):
+#   - The agent step is READ-ONLY. It sees untrusted input (the PR diff) and
+#     holds a secret (the API key), so it must NOT also be able to write files,
+#     push or post comments ("Rule of Two"). Keep --allowedTools read-only.
+#   - Forks do not get secrets on `pull_request`, so their PRs skip the paid
+#     step instead of failing. NEVER switch to `pull_request_target`.
+#   - Read-only token. The API key is given to ONE step only.
+#   - Cost caps: job timeout, --max-turns, and pinned tool versions.
+#
+# Another AI tool? Replace only the "Run the check agents" step. Keep the
+# same idea: pass "$PROMPT", save the reply to agent-reply.txt, read-only tools.
+#   Codex CLI:  npx --yes @openai/codex@<pinned> exec "$PROMPT" > agent-reply.txt
+#   Gemini CLI: npx --yes @google/gemini-cli@<pinned> -p "$PROMPT" > agent-reply.txt
+# Check that tool's current docs for its read-only / sandbox flag first.
+name: Agent check
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  agent-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20 # cost cap: a stuck run cannot go on forever
+    env:
+      HAS_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
+      # Pin harness-stack to a commit SHA you have reviewed (supply chain).
+      HARNESS_REF: main
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the agent needs the base branch to see the diff
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Install the harness CLI
+        run: npm install -g "https://github.com/exponen-agi/harness-stack/archive/${HARNESS_REF}.tar.gz"
+
+      - name: Build the check prompt from your agent specs
+        run: |
+          harness check --prompt --base "origin/${{ github.base_ref }}" > check-prompt.txt
+          cat check-prompt.txt
+
+      - name: Run the check agents (read-only)
+        if: env.HAS_KEY == 'true'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        # Version is pinned on purpose: this step holds your API key.
+        # Bump it yourself, in a reviewed PR.
+        # Only read tools, git read commands and your test command are allowed.
+        # Change `npm test` to your project's test command (pytest, go test...).
+        run: |
+          PROMPT="$(cat check-prompt.txt)"
+          npx --yes @anthropic-ai/claude-code@2.1.330 -p "$PROMPT" \
+            --max-turns 40 \
+            --allowedTools "Read,Grep,Glob,Agent,Task,Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(npm test:*)" \
+            > agent-reply.txt || true
+          cat agent-reply.txt
+
+      - name: Gate on the agent verdict
+        if: env.HAS_KEY == 'true'
+        run: harness check --gate agent-reply.txt
+
+      - name: Note when the agent check was skipped
+        if: env.HAS_KEY != 'true'
+        run: echo "::notice::ANTHROPIC_API_KEY secret not set (or this is a fork PR) - skipped the agent check."
+
+      - name: Upload the agent reply
+        if: always() && env.HAS_KEY == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-check-reply
+          path: agent-reply.txt
