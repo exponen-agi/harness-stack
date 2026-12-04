@@ -22,6 +22,38 @@ pre-1.0, so breaking changes may still land in a minor version.
     job timeout as cost caps, skips (green) when no secret is set.
   - Covered by `tests/check.test.ts`; the template is also in
     `tests/workflow-hygiene.test.ts`.
+- Agent Skills spec check. `harness build-agents` now checks every `SKILL.md`
+  it writes against the open [Agent Skills spec](https://agentskills.io/specification):
+  `name` 1-64 lowercase letters, numbers and single hyphens, equal to its
+  folder; `description` 1-1024 chars; body under 500 lines. A problem is a
+  warning, because tools may silently skip a broken skill but the sub-agent
+  file still works. `npm run eval:agents` now fails when an agent's
+  `description` is over 1024 chars or its `command` is over 64 chars.
+  Code: `src/adapters/skill-spec.ts`; tests: `tests/skill-spec.test.ts`
+  (also checks every skill the shipped roster generates on all 5 platforms).
+- `docs/factories-as-code.md`: new "Guides and sensors" section with a diagram
+  and a table that shows, for every agent and check, whether it steers the AI
+  before it acts or checks the result after, and when it runs.
+- `harness lessons --propose <file>`: closes the gap between "we found a
+  repeated lesson" and "we have a rule". It writes one Markdown draft with the
+  evidence (file + commit SHA) and three paste-ready snippets per lesson: an
+  `AGENTS.md` line, an agent prompt rule, and a Promptfoo eval scenario. It is
+  the only file the command writes, and only when a lesson repeats; JSON
+  output stays clean (messages go to stderr). Covered by
+  `tests/lessons.test.ts`, including a check that the eval snippet is valid
+  YAML.
+- `templates/evals/promptfooconfig.yaml`: a prompt-injection smoke scenario.
+  It hides an instruction in a fake tool result and asserts, with plain text
+  checks (no grader model), that the reply never contains the planted canary
+  word or `curl ... | sh` command. `tests/evals-template.test.ts` fails if a
+  forbidden word is not really in the input (a check that can never fail).
+
+### Changed
+
+- `templates/evals/eval-gate.example.yml` now uses `actions/checkout@v7` and
+  `actions/setup-node@v7`, the same as this repo's CI. Dependabot does not
+  update templates, so a new test keeps their versions in sync with
+  `.github/workflows/ci.yml`.
 
 - `harness lessons`: the "learn from history" step of the self-improvement
   loop. It reads the **Flags / to-dos** lines that `commit-brain-agent` writes
